@@ -150,8 +150,10 @@ const LIST_MIN: f32 = 72.0;
 pub(crate) struct CommitLabels {
     /// 「修改上次提交」：勾选框连同后面的文字。
     pub amend: f32,
-    /// 提交按钮上的文字，连同前面的对勾。
+    /// 主按钮的常规文字，用于判断能否并排显示「提交并推送…」。
     pub button: f32,
+    /// 按住 Alt 时主按钮的备选文字，仅在没有独立推送按钮时使用。
+    pub alt_button: Option<f32>,
     /// 「上一次提交」那一栏的「撤销」。
     pub undo: f32,
     /// 「提交并推送…」按钮上的文字。

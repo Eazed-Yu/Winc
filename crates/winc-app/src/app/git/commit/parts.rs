@@ -185,19 +185,28 @@ impl App {
         let labels = self.git.commit.labels;
         let menu_w = BUTTON_MENU_W.min(footer.w);
         let commit_menu = Rect::new(footer.right() - menu_w, footer.y, menu_w, FOOTER_H);
-        let room = (commit_menu.x - PUSH_GAP - footer.x).max(0.0);
-        let natural = labels.button + 2.0 * BUTTON_PAD;
+        let generate_x = self
+            .commit_generation_on()
+            .then_some(commit_menu.x - PUSH_GAP - BUTTON_MENU_W);
+        let end = generate_x.unwrap_or(commit_menu.x);
+        let push_w = labels.push + 2.0 * BUTTON_PAD;
+        // 只按常规文字判断能否并排，否则 Alt 换出的文字或过渡中的宽度会反过来改变按钮动作。
+        let beside_room = end - footer.x - 2.0 * PUSH_GAP - push_w;
+        let normal = labels.button + 2.0 * BUTTON_PAD;
+        let beside = self.commit_push_beside() && normal <= beside_room;
+        let (natural, room) = if beside {
+            (normal, beside_room)
+        } else {
+            let width = labels.alt_button.unwrap_or(labels.button) + 2.0 * BUTTON_PAD;
+            (width, (commit_menu.x - PUSH_GAP - footer.x).max(0.0))
+        };
         let width = (self.git.commit.button_motion)
             .map_or(natural, |(from, clock)| clock.between(from, natural));
         let commit = Rect::new(footer.x, footer.y, width.min(room), FOOTER_H);
-        let generate_x = commit_menu.x - PUSH_GAP - BUTTON_MENU_W;
-        let generate = (self.commit_generation_on() && commit.right() + PUSH_GAP <= generate_x)
-            .then(|| Rect::new(generate_x, footer.y, BUTTON_MENU_W, FOOTER_H));
-        let end = generate.map_or(commit_menu.x, |rect| rect.x);
-        let push_w = labels.push + 2.0 * BUTTON_PAD;
-        let fits = commit.right() + PUSH_GAP + push_w + PUSH_GAP <= end;
-        let push = (self.commit_push_beside() && fits)
-            .then(|| Rect::new(commit.right() + PUSH_GAP, footer.y, push_w, FOOTER_H));
+        let generate = generate_x
+            .filter(|&x| commit.right() + PUSH_GAP <= x)
+            .map(|x| Rect::new(x, footer.y, BUTTON_MENU_W, FOOTER_H));
+        let push = beside.then(|| Rect::new(commit.right() + PUSH_GAP, footer.y, push_w, FOOTER_H));
         (commit, commit_menu, push, generate)
     }
 

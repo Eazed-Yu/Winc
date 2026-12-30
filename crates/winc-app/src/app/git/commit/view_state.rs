@@ -63,8 +63,12 @@ impl App {
     /// 停着时、修改上一次提交时、正在提交时不是：前两种推送没有意义或要强制推送。旁边已经并排
     /// 放着「提交并推送…」时也不是：两个按钮不写同一件事。
     pub(crate) fn commit_pushes(&self) -> bool {
+        self.commit_push_requested() && self.commit_parts().push.is_none()
+    }
+
+    /// 不考虑按钮布局时，是否请求用「提交并推送」替换主按钮。
+    pub(crate) fn commit_push_requested(&self) -> bool {
         self.pointer.modifiers.alt_key()
-            && self.commit_parts().push.is_none()
             && !self.git.commit.busy
             && !self.git.commit.amend
             && self.git.commit.into.is_none()

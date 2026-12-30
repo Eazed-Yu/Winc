@@ -90,9 +90,12 @@ pub(in crate::view) fn draw_commit(app: &mut App, frame: &mut Frame<'_>) -> Opti
     // 底行的勾选框、按钮和「撤销」按文字宽度排：先量好，排版时就用上了。
     let size = app.fonts.ui_small;
     let text = commit_button_text(app);
+    let alt = (app.commit_push_requested() && app.git.commit.committed.is_none())
+        .then(|| t!("menu-commit-and-push"));
     app.set_commit_labels(CommitLabels {
         amend: AMEND_TEXT + frame.measure(Font::ui(size), &amend_text(app)) + AMEND_END,
         button: frame.measure(Font::ui(size), &text),
+        alt_button: alt.map(|label| frame.measure(Font::ui(size), label)),
         undo: frame.measure(Font::ui(size), t!("git-commit-undo")),
         push: frame.measure(Font::ui(size), t!("git-commit-push-button")),
     });
@@ -175,7 +178,8 @@ pub(in crate::view) fn draw_commit(app: &mut App, frame: &mut Frame<'_>) -> Opti
     draw_worktrees(app, frame, &parts, &mut hits);
     draw_stashes(app, frame, &parts, &mut hits);
     draw_undo(app, frame, &parts, &mut hits);
-    let caret = draw_compose(app, frame, &parts, wrap, &mut hits);
+    let button = alt.filter(|_| parts.push.is_none()).unwrap_or(&text);
+    let caret = draw_compose(app, frame, &parts, wrap, button, &mut hits);
     app.hits.commit = hits;
     app.git.commit.hits_generation = app.git.generation;
     app.git.commit.hits_summaries = summaries;
@@ -903,6 +907,7 @@ fn draw_compose(
     frame: &mut Frame<'_>,
     parts: &CommitParts,
     wrap: AreaWrap,
+    button: &str,
     hits: &mut Vec<(Rect, CommitTarget)>,
 ) -> Option<Rect> {
     let panel = app.layout.sidebar;
@@ -912,7 +917,9 @@ fn draw_compose(
     } else {
         &mut leaving
     };
-    frame.within(panel, |frame| draw_card(app, frame, parts, wrap, hits))
+    frame.within(panel, |frame| {
+        draw_card(app, frame, parts, wrap, button, hits)
+    })
 }
 
 /// 绘制提交卡片本身，见 [`draw_compose`]。
@@ -921,6 +928,7 @@ fn draw_card(
     frame: &mut Frame<'_>,
     parts: &CommitParts,
     wrap: AreaWrap,
+    button: &str,
     hits: &mut Vec<(Rect, CommitTarget)>,
 ) -> Option<Rect> {
     let card = parts.card?;
@@ -1032,11 +1040,10 @@ fn draw_card(
     }
     hits.push((menu, CommitTarget::CommitMenu));
     let size = app.fonts.ui_small;
-    let text = commit_button_text(app);
-    let text_w = frame.measure(Font::ui(size), &text);
+    let text_w = frame.measure(Font::ui(size), button);
     let x = (main.x + (main.w - text_w) / 2.0).round();
     let clip = panel.intersect(main);
-    ui_text_small(frame, app, x, main, &text, ink, clip);
+    ui_text_small(frame, app, x, main, button, ink, clip);
 
     // 首行的格式提示（过长、没有空行）：不阻止提交，用提示色靠右写在「修改上次提交」一行；
     // 没有那一行时写在按钮和下拉箭头之间。放不下时不写。
@@ -1108,7 +1115,6 @@ fn commit_button_text(app: &App) -> String {
     let clean = (app.git.status.as_ref()).is_some_and(|s| s.entries.is_empty());
     let text = match (busy, operation, app.git.commit.amend) {
         _ if let Some((oid, _)) = done => t!("git-commit-button-committed", oid = oid.as_str()),
-        _ if app.commit_pushes() => return t!("menu-commit-and-push").to_owned(),
         (false, None, _) if app.git.commit.into.is_some() => {
             return t!("git-commit-button-rebase").to_owned();
         }
